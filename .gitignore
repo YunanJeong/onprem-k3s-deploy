@@ -13,11 +13,11 @@ vault_pass.txt
 *vault*.plain.yml
 *.decrypted.yml
 
-# 인벤토리 (실제 IP/계정). .example 템플릿만 커밋한다.
+# 인벤토리 (실제 IP/계정). 샘플(*.example.yml)만 커밋한다.
 inventories/**/*.yml
 inventories/**/*.yaml
 inventories/**/*.ini
-!*.example
+!inventories/**/*.example.yml
 
 # fetch 로 서버에서 받아온 파일들이 쌓이는 기본 경로
 fetched/

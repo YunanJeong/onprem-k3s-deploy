@@ -4,16 +4,21 @@ Ansible 로 K3s 클러스터 구축을 자동화한다.
 설치·HA·업그레이드·제거는 공식 collection [`k3s-io/k3s-ansible`](https://github.com/k3s-io/k3s-ansible)
 (`k3s.orchestration`) 이 담당하고, 이 레포는 **용례별 인벤토리**를 관리한다.
 
-| 용례 | 구성 | 저장소 |
-|---|---|---|
-| `single` | server 1대 | etcd (기본) 또는 SQLite — 인벤토리의 `cluster-init` 한 줄로 고른다 |
-| `ha` | server 3대, HA | etcd (자동) |
+Ansible 관례대로 `inventories/<배포명>/hosts.yml` 하나가 배포 하나다.
+샘플은 이름이 구성(`<저장소>-<server 수>[-<agent 수>][-ha]`)인 디렉터리에 `hosts.example.yml` 로 들어 있다.
 
-agent(워커)는 두 용례 모두 인벤토리에서 주석을 풀어 추가한다.
+| 샘플 | server | agent | 저장소 | 이럴 때 |
+|---|---|---|---|---|
+| `etcd-1server/` | 1 | - | etcd | 디스크가 SSD 인 일반 서버. 스냅샷 백업, 나중에 server 3대로 확장 |
+| `sqlite-1server/` | 1 | - | SQLite | 디스크가 느린 장비(SD카드 쓰는 라즈베리파이 등)·테스트용 |
+| `sqlite-1server-2agent/` | 1 | 2 | SQLite | 컨트롤 플레인 1대에 워커를 붙이는 가벼운 구성 |
+| `etcd-3server-ha/` | 3 | - | etcd | HA |
+
+다른 샘플에 워커를 붙이려면 `sqlite-1server-2agent` 의 `agent` 블록을 그대로 가져다 쓴다.
 
 ## 처음 실행
 
-아래는 `ha` 기준이다. 1대 구성은 `ha` → `single` 로 바꾼다.
+위 표에서 샘플 하나를 골라 `hosts.yml` 로 복사해서 쓴다. 아래 명령은 `etcd-3server-ha` 를 쓰는 예다.
 
 ```bash
 # 1. 도구 설치 (최초 1회)
@@ -21,8 +26,8 @@ uv sync
 sudo apt install sshpass                    # 비번으로 SSH 접속할 때만
 
 # 2. 인벤토리 작성 — IP 와 ansible_user 를 실제 값으로
-cp inventories/ha/hosts.yml.example inventories/ha/hosts.yml
-vi inventories/ha/hosts.yml
+cp inventories/etcd-3server-ha/hosts.example.yml inventories/etcd-3server-ha/hosts.yml
+vi inventories/etcd-3server-ha/hosts.yml
 
 # 3. 연결 확인 (선택) — 전 노드 SUCCESS 나와야 다음으로
 #    필수는 아니지만, 첫 구축이면 SSH 문제를 먼저 걸러낼 수 있다
@@ -31,18 +36,18 @@ vi inventories/ha/hosts.yml
 #                  ping 모듈 = SSH 접속 + 리모트 Python 실행 확인 (ICMP 아님)
 #    -i          : 인벤토리 파일 지정
 # ANSIBLE_HOST_KEY_CHECKING=False SSH 최초 접근시 요구하는 검사를 끈다.(자동화시 사용)
-ANSIBLE_HOST_KEY_CHECKING=False  uv run ansible k3s_cluster -m ping -i inventories/ha/hosts.yml
+ANSIBLE_HOST_KEY_CHECKING=False  uv run ansible k3s_cluster -m ping -i inventories/etcd-3server-ha/hosts.yml
 
 # 4. 사전 준비 — docker 설치. k3s 를 --docker 로 쓸 거면 필수
-uv run ansible-playbook playbooks/pre-k3s.yml -i inventories/ha/hosts.yml
+uv run ansible-playbook playbooks/pre-k3s.yml -i inventories/etcd-3server-ha/hosts.yml
 
 # 5. 구축
 #    k3s.orchestration.site : 실행할 플레이북. collection 의 site 플레이북
 #    -i                     : 인벤토리 파일 지정 (어느 서버에 적용할지)
-uv run ansible-playbook k3s.orchestration.site -i inventories/ha/hosts.yml
+uv run ansible-playbook k3s.orchestration.site -i inventories/etcd-3server-ha/hosts.yml
 
 # 6. 부가 설정 — helm, k9s, vimrc, 인증서 갱신 크론
-uv run ansible-playbook playbooks/post-k3s.yml -i inventories/ha/hosts.yml
+uv run ansible-playbook playbooks/post-k3s.yml -i inventories/etcd-3server-ha/hosts.yml
 
 # 7. 확인 (server 노드에서)
 ssh <server1_ip>
@@ -68,36 +73,39 @@ kubectl get nodes
 
 ```bash
 # 제거 (테스트용 배포 제거 라던지 등등 필요시 사용)
-uv run ansible-playbook k3s.orchestration.reset  -i inventories/ha/hosts.yml
+uv run ansible-playbook k3s.orchestration.reset  -i inventories/etcd-3server-ha/hosts.yml
 ```
 ```bash
 # 커스텀 플레이북 일부만 실행 (--tags)
 #   pre-k3s.yml  : docker
 #   post-k3s.yml : helm, k9s, kubectl, vimrc, cert_rotate
-uv run ansible-playbook playbooks/post-k3s.yml -i inventories/ha/hosts.yml --tags k9s
+uv run ansible-playbook playbooks/post-k3s.yml -i inventories/etcd-3server-ha/hosts.yml --tags k9s
 ```
 ```bash
 # 재부팅
-uv run ansible-playbook k3s.orchestration.reboot -i inventories/ha/hosts.yml
+uv run ansible-playbook k3s.orchestration.reboot -i inventories/etcd-3server-ha/hosts.yml
 
 # 문법 검사
-uv run ansible-playbook k3s.orchestration.site -i inventories/ha/hosts.yml --syntax-check
+uv run ansible-playbook k3s.orchestration.site -i inventories/etcd-3server-ha/hosts.yml --syntax-check
 
 # 업그레이드 — 인벤토리의 k3s_version 을 바꾼 뒤 적용
 # HA 재실행·업그레이드에는 --forks=1 을 붙인다. 한 대씩 처리해서 etcd 쿼럼을 지킨다.
-uv run ansible-playbook k3s.orchestration.upgrade -i inventories/ha/hosts.yml --forks=1
+uv run ansible-playbook k3s.orchestration.upgrade -i inventories/etcd-3server-ha/hosts.yml --forks=1
 ```
 
 ## 알아둘 것
 
-**HA 토글은 없다.** `server` 그룹의 호스트 수로 collection 이 판별한다. 2대 이상이면
+**HA 토글은 없다.** `server` 그룹의 호스트 수로 collection 이 판별한다. 여러 대면
 자동으로 embedded etcd HA 가 되고, 첫 호스트가 `cluster-init`, 나머지가 합류한다.
-etcd 쿼럼 때문에 server 는 홀수(3, 5, 7)여야 한다.
+etcd 쿼럼 때문에 server 는 홀수(3, 5, 7)여야 한다. 2대는 1대만 죽어도 멈추므로 쓰지 않는다.
+server 1대를 etcd 로 쓸 때만 `cluster-init: true` 를 직접 적는다(`etcd-1server/`).
 
-**`ha` 는 3대 모두 server 다.** 워커를 붙이려면 인벤토리의 `agent` 블록 주석을 풀고
-IP 를 넣는다.
+**`etcd-3server-ha` 는 3대 모두 server 다.** 워크로드도 이 3대가 받는다.
 
-**용례 추가**는 `inventories/<이름>/hosts.yml.example` 을 하나 더 만들면 된다.
+**같은 구성을 여러 곳에 배포하면** 샘플 디렉터리를 통째로 복사해 이름만 바꾼다
+(예: `inventories/projA/hosts.yml`). 커밋되는 것은 `hosts.example.yml` 뿐이고 나머지 `.yml` 은 gitignore 된다.
+
+**샘플 추가**는 같은 이름 규칙으로 디렉터리를 만들고 `hosts.example.yml` 을 넣는다.
 플레이북은 collection 것을 공용으로 쓴다.
 
 **이름은 바꾸면 안 된다.** 그룹 이름(`k3s_cluster`, `server`, `agent`)과
@@ -142,10 +150,14 @@ onprem-k3s-deploy/
 ├── ansible.cfg                # 도구 설정. 이 이름만 자동으로 읽힌다
 │
 ├── inventories/               # 용례별 대상 서버 목록 — 여기만 고치면 된다
-│   ├── single/
-│   │   └── hosts.yml.example  #   템플릿만 커밋. hosts.yml 로 복사해서 실제 값 입력
-│   └── ha/
-│       └── hosts.yml.example
+│   ├── sqlite-1server/
+│   │   └── hosts.example.yml  #   샘플만 커밋. 옆에 hosts.yml 로 복사해서 실제 값 입력
+│   ├── etcd-1server/
+│   │   └── hosts.example.yml
+│   ├── sqlite-1server-2agent/
+│   │   └── hosts.example.yml
+│   └── etcd-3server-ha/
+│       └── hosts.example.yml
 │
 ├── playbooks/                 # 커스텀 플레이북. k3s 와 다른 계층
 │   ├── pre-k3s.yml            #   k3s 전 — docker
@@ -159,8 +171,8 @@ onprem-k3s-deploy/
 │
 ├── pyproject.toml             # ansible 을 uv 로 설치하기 위한 정의
 ├── uv.lock                    # 파이썬 패키지 버전 고정
-├── .gitignore                 # hosts.yml, kubeconfig 등 커밋 금지 대상
+├── .gitignore                 # 실제 인벤토리(.yml), kubeconfig 등 커밋 금지 대상
 └── ansible-test/              # 기존 Ansible 학습 정리 (배포와 무관)
 ```
 
-복사한 `hosts.yml` 에는 실제 IP·계정이 들어가고 gitignore 로 막혀 있다.
+복사한 인벤토리(`.yml`)에는 실제 IP·계정이 들어가고 gitignore 로 막혀 있다.
