@@ -5,7 +5,7 @@
 #
 # 아래에서 "collection" 은 공식 k3s.orchestration (k3s-io/k3s-ansible) 을 말한다.
 # 그룹 이름(k3s_cluster / server / agent)은 collection 이 요구하는 고정 이름이라 바꾸면 안 된다.
-# server 가 1대이므로 embedded etcd 없이 단일 노드로 설치된다.
+# server 가 1대다. 저장소(etcd / SQLite)는 아래 server_config_yaml 에서 고른다.
 # ────────────────────────────────────────────────────────────────────
 k3s_cluster:
   children:
@@ -55,7 +55,13 @@ k3s_cluster:
     #
     # 2) config 파일 — /etc/rancher/k3s/config.yaml 로 저장된다.
     #    collection 이 넣는 값과 병합되므로 옵션이 많으면 이쪽이 낫다.
-    # server_config_yaml: |
+    #
+    #    첫 줄 cluster-init 은 저장소를 고른다.
+    #      있으면 etcd   — 스냅샷 백업(기본 12시간마다 5개 보관), 나중에 ha 로 확장 가능(2대 말고 3대로). 디스크가 SSD 면 이쪽.
+    #      지우면 SQLite — 가볍다. 디스크가 느린 장비(SD카드 쓰는 라즈베리파이 등)·테스트용.
+    #    다른 옵션은 주석을 풀어 이 블록 안에 이어 쓴다.
+    server_config_yaml: |
+      cluster-init: true
     #   docker: true
     #   disable:
     #     - traefik

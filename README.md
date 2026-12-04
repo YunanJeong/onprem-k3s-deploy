@@ -4,10 +4,12 @@ Ansible 로 K3s 클러스터 구축을 자동화한다.
 설치·HA·업그레이드·제거는 공식 collection [`k3s-io/k3s-ansible`](https://github.com/k3s-io/k3s-ansible)
 (`k3s.orchestration`) 이 담당하고, 이 레포는 **용례별 인벤토리**를 관리한다.
 
-| 용례 | 구성 |
-|---|---|
-| `single` | server 1대 |
-| `ha` | server 3대, embedded etcd HA |
+| 용례 | 구성 | 저장소 |
+|---|---|---|
+| `single` | server 1대 | etcd (기본) 또는 SQLite — 인벤토리의 `cluster-init` 한 줄로 고른다 |
+| `ha` | server 3대, HA | etcd (자동) |
+
+agent(워커)는 두 용례 모두 인벤토리에서 주석을 풀어 추가한다.
 
 ## 처음 실행
 

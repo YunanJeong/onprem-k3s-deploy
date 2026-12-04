@@ -5,8 +5,10 @@
 #
 # 아래에서 "collection" 은 공식 k3s.orchestration (k3s-io/k3s-ansible) 을 말한다.
 # 그룹 이름(k3s_cluster / server / agent)은 collection 이 요구하는 고정 이름이라 바꾸면 안 된다.
-# HA 전환 토글은 없다. server 그룹이 2대 이상이면 collection 이 자동으로 HA 로 구성한다.
+# HA 전환 토글은 없다. server 그룹이 여러 대면 collection 이 자동으로 etcd HA 로 구성한다.
+# 그래서 single 과 달리 cluster-init 을 명시하지 않아도 자동 반영되어 etcd 로 설치된다.
 # etcd 쿼럼 때문에 server 는 홀수여야 한다 (3, 5, 7). 3대면 1대까지 버틴다.
+# ※ server 2대는 쓰지 않는다. 설치는 되지만 1대만 죽어도 클러스터가 멈춰서 1대보다 오히려 약하다.
 # 이 구성에서는 3대 모두 server 이므로 워크로드도 이 노드들이 받는다.
 # ────────────────────────────────────────────────────────────────────
 k3s_cluster:
